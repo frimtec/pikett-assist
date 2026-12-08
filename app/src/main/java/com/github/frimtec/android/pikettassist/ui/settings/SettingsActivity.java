@@ -120,7 +120,7 @@ public class SettingsActivity extends BaseActivity {
     private void onExportResult(Uri uri) {
       if (uri != null) {
         Context context = requireContext();
-        try (OutputStream outputStream = context.getContentResolver().openOutputStream(uri)) {
+        try (OutputStream outputStream = context.getContentResolver().openOutputStream(uri, "wt")) {
           if (ApplicationPreferences.instance().exportSettings(context, outputStream)) {
             Toast.makeText(getContext(), R.string.pref_export_settings_success, Toast.LENGTH_SHORT).show();
           } else {

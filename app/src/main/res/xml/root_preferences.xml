@@ -171,6 +171,13 @@
     </PreferenceCategory>
     <PreferenceCategory>
         <Preference
+            app:fragment="com.github.frimtec.android.pikettassist.ui.settings.CustomStateCardsFragment"
+            app:icon="@drawable/ic_card_server"
+            app:key="custom_state_cards_group"
+            app:title="@string/pref_header_custom_state_cards" />
+    </PreferenceCategory>
+    <PreferenceCategory>
+        <Preference
             app:fragment="com.github.frimtec.android.pikettassist.ui.settings.DayNightProfileFragment"
             app:icon="@drawable/ic_half_moon_and_sun"
             app:key="day_night_profile_group"

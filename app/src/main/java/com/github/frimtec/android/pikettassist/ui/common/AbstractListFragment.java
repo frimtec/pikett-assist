@@ -32,6 +32,7 @@ public abstract class AbstractListFragment<K extends Comparable<K>, I> extends F
     View view = inflater.inflate(R.layout.fragment_list, container, false);
     SwipeRefreshLayout pullToRefresh = view.findViewById(R.id.fragment_list_pull_to_request);
     pullToRefresh.setOnRefreshListener(() -> {
+      onPullToRefresh();
       refresh();
       pullToRefresh.setRefreshing(false);
     });
@@ -69,13 +70,27 @@ public abstract class AbstractListFragment<K extends Comparable<K>, I> extends F
     return Optional.empty();
   }
 
+  /**
+   * Called when the user pulls to refresh, before the list is refreshed.
+   */
+  protected void onPullToRefresh() {
+  }
+
   public final void refresh() {
+    // replacing the adapter resets the scroll position
+    int firstVisiblePosition = listView.getFirstVisiblePosition();
+    View firstVisibleView = listView.getChildAt(0);
+    int offset = firstVisibleView != null ? firstVisibleView.getTop() - listView.getPaddingTop() : 0;
+
     listView.setAdapter(createAdapter());
     getExpandedGroups().forEach(groupPosition -> {
       if (groupPosition < getGroupCount()) {
         listView.expandGroup(groupPosition);
       }
     });
+    if (firstVisiblePosition > 0 || offset != 0) {
+      listView.setSelectionFromTop(firstVisiblePosition, offset);
+    }
     addButton.setVisibility(isAddButtonVisible() ? View.VISIBLE : View.INVISIBLE);
   }
 

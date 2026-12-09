@@ -2,6 +2,7 @@ package com.github.frimtec.android.pikettassist.state;
 
 import static com.github.frimtec.android.pikettassist.state.ApplicationPreferences.PREF_KEY_ALERT_CONFIRM_METHOD;
 import static com.github.frimtec.android.pikettassist.state.ApplicationPreferences.PREF_KEY_BATTERY_SAFER_AT_NIGHT;
+import static com.github.frimtec.android.pikettassist.state.ApplicationPreferences.PREF_KEY_CUSTOM_STATE_CARDS;
 import static com.github.frimtec.android.pikettassist.state.ApplicationPreferences.PREF_KEY_LOW_SIGNAL_FILTER;
 import static com.github.frimtec.android.pikettassist.state.ApplicationPreferences.PREF_KEY_SEND_CONFIRM_SMS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -22,14 +24,24 @@ import android.content.SharedPreferences;
 
 import androidx.preference.PreferenceManager;
 
+import com.github.frimtec.android.pikettassist.domain.CardIcon;
+import com.github.frimtec.android.pikettassist.domain.CardState;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCard;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCards;
+import com.github.frimtec.android.pikettassist.domain.RuleOperator;
+import com.github.frimtec.android.pikettassist.util.GsonHelper;
+import com.google.gson.reflect.TypeToken;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -120,6 +132,117 @@ class SharedPreferencesApplicationPreferencesTest {
       verify(editor).putFloat(PREF_KEY_LOW_SIGNAL_FILTER, 12.5f);
       verify(editor).commit();
     }
+  }
+
+  @Test
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void exportSettingsContainsCustomStateCards() {
+    String document = CustomStateCards.toJson(List.of(customStateCard("id-1")));
+    Map<String, Object> allEntries = new HashMap<>();
+    allEntries.put(PREF_KEY_CUSTOM_STATE_CARDS, document);
+    when(sharedPreferences.getAll()).thenReturn((Map) allEntries);
+    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+    try (MockedStatic<PreferenceManager> preferenceManagerMockedStatic = mockStatic(PreferenceManager.class)) {
+      preferenceManagerMockedStatic.when(() -> PreferenceManager.getDefaultSharedPreferences(context)).thenReturn(sharedPreferences);
+
+      boolean result = preferences.exportSettings(context, outputStream);
+
+      assertThat(result).isTrue();
+      Map<String, Object> exported = GsonHelper.GSON.fromJson(
+          outputStream.toString(StandardCharsets.UTF_8),
+          new TypeToken<Map<String, Object>>() {
+          }.getType()
+      );
+      assertThat(exported).containsOnlyKeys(PREF_KEY_CUSTOM_STATE_CARDS);
+      assertThat(CustomStateCards.parse((String) exported.get(PREF_KEY_CUSTOM_STATE_CARDS))).containsExactly(customStateCard("id-1"));
+    }
+  }
+
+  @Test
+  void importSettingsWithCustomStateCards() {
+    String document = CustomStateCards.toJson(List.of(customStateCard("id-1")));
+    Map<String, Object> allEntries = new HashMap<>();
+    allEntries.put(PREF_KEY_CUSTOM_STATE_CARDS, document);
+    String json = GsonHelper.GSON.toJson(allEntries);
+    ByteArrayInputStream inputStream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+
+    try (MockedStatic<PreferenceManager> preferenceManagerMockedStatic = mockStatic(PreferenceManager.class)) {
+      preferenceManagerMockedStatic.when(() -> PreferenceManager.getDefaultSharedPreferences(context)).thenReturn(sharedPreferences);
+
+      boolean result = preferences.importSettings(context, inputStream);
+
+      assertThat(result).isTrue();
+      ArgumentCaptor<String> value = ArgumentCaptor.forClass(String.class);
+      verify(editor).putString(eq(PREF_KEY_CUSTOM_STATE_CARDS), value.capture());
+      verify(editor).commit();
+      verifyNoMoreInteractions(editor);
+      assertThat(CustomStateCards.parse(value.getValue())).containsExactly(customStateCard("id-1"));
+    }
+  }
+
+  @Test
+  void getCustomStateCards() {
+    String document = CustomStateCards.toJson(List.of(customStateCard("id-1"), customStateCard("id-2")));
+    when(sharedPreferences.getString(PREF_KEY_CUSTOM_STATE_CARDS, "")).thenReturn(document);
+
+    try (MockedStatic<PreferenceManager> preferenceManagerMockedStatic = mockStatic(PreferenceManager.class)) {
+      preferenceManagerMockedStatic.when(() -> PreferenceManager.getDefaultSharedPreferences(context)).thenReturn(sharedPreferences);
+
+      List<CustomStateCard> cards = preferences.getCustomStateCards(context);
+
+      assertThat(cards).containsExactly(customStateCard("id-1"), customStateCard("id-2"));
+    }
+  }
+
+  @Test
+  void getCustomStateCardsWithoutKey() {
+    when(sharedPreferences.getString(PREF_KEY_CUSTOM_STATE_CARDS, "")).thenReturn("");
+
+    try (MockedStatic<PreferenceManager> preferenceManagerMockedStatic = mockStatic(PreferenceManager.class)) {
+      preferenceManagerMockedStatic.when(() -> PreferenceManager.getDefaultSharedPreferences(context)).thenReturn(sharedPreferences);
+
+      assertThat(preferences.getCustomStateCards(context)).isEmpty();
+    }
+  }
+
+  @Test
+  void setCustomStateCards() {
+    try (MockedStatic<PreferenceManager> preferenceManagerMockedStatic = mockStatic(PreferenceManager.class)) {
+      preferenceManagerMockedStatic.when(() -> PreferenceManager.getDefaultSharedPreferences(context)).thenReturn(sharedPreferences);
+
+      preferences.setCustomStateCards(context, List.of(customStateCard("id-1")));
+
+      ArgumentCaptor<String> value = ArgumentCaptor.forClass(String.class);
+      verify(editor).putString(eq(PREF_KEY_CUSTOM_STATE_CARDS), value.capture());
+      verify(editor).apply();
+      assertThat(CustomStateCards.parse(value.getValue())).containsExactly(customStateCard("id-1"));
+    }
+  }
+
+  private static CustomStateCard customStateCard(String id) {
+    return new CustomStateCard(
+        id,
+        "Monitoring",
+        "",
+        "{value}",
+        CardIcon.SERVER,
+        true,
+        false,
+        "https://monitoring.example.org/api/v1/summary",
+        List.of(new CustomStateCard.Header("Authorization", "Bearer token")),
+        10,
+        60,
+        "incidents.open",
+        "{value} open",
+        "",
+        "{value}",
+        List.of(new CustomStateCard.Rule("status", RuleOperator.EQUALS, "UP", CardState.GREEN)),
+        CardState.OFF,
+        CardState.RED,
+        "",
+        "https://monitoring.example.org"
+    );
   }
 
   @Test

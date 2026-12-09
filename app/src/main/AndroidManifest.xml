@@ -92,6 +92,16 @@
                 android:name="android.support.PARENT_ACTIVITY"
                 android:value="com.github.frimtec.android.pikettassist.ui.MainActivity" />
         </activity>
+        <activity
+            android:name=".ui.settings.CustomStateCardEditActivity"
+            android:exported="false"
+            android:label="@string/title_activity_custom_state_card_edit"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.settings.CardCatalogActivity"
+            android:exported="false"
+            android:label="@string/title_activity_card_catalog"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.alerts.AlertActivity" />
         <activity android:name=".ui.signal.LowSignalAlarmActivity" />
         <activity android:name=".ui.testalarm.MissingTestAlarmAlarmActivity" />

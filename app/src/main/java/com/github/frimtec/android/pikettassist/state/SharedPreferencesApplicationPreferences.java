@@ -9,6 +9,8 @@ import androidx.preference.PreferenceManager;
 import com.github.frimtec.android.pikettassist.R;
 import com.github.frimtec.android.pikettassist.domain.AlertConfirmMethod;
 import com.github.frimtec.android.pikettassist.domain.ContactReference;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCard;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCards;
 import com.github.frimtec.android.pikettassist.domain.TestAlarmContext;
 import com.github.frimtec.android.pikettassist.util.GsonHelper;
 import com.google.gson.reflect.TypeToken;
@@ -109,7 +111,8 @@ final class SharedPreferencesApplicationPreferences implements ApplicationPrefer
       PREF_KEY_ALERT_LOG_EXPANDED_GROUPS,
       PREF_KEY_SHIFT_EXPANDED_GROUPS,
       PREF_KEY_TEST_ALERT_EXPANDED_GROUPS,
-      PREF_KEY_TEST_ALARM_EXPANDED_GROUP
+      PREF_KEY_TEST_ALARM_EXPANDED_GROUP,
+      PREF_KEY_CUSTOM_STATE_CARDS
   );
 
   private SharedPreferencesApplicationPreferences() {
@@ -388,6 +391,16 @@ final class SharedPreferencesApplicationPreferences implements ApplicationPrefer
     setSharedPreferences(context, setter -> setter.putBoolean(PREF_KEY_TEST_ALARM_EXPANDED_GROUP, values));
   }
 
+  @Override
+  public List<CustomStateCard> getCustomStateCards(Context context) {
+    return CustomStateCards.parse(getSharedPreferences(context, PREF_KEY_CUSTOM_STATE_CARDS, ""));
+  }
+
+  @Override
+  public void setCustomStateCards(Context context, List<CustomStateCard> cards) {
+    setSharedPreferences(context, setter -> setter.putString(PREF_KEY_CUSTOM_STATE_CARDS, CustomStateCards.toJson(cards)));
+  }
+
   private static int getOnCallNightVolume(Context context) {
     SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
     return preferences.getInt(PREF_KEY_ON_CALL_NIGHT_VOLUME, R.integer.default_volume_night);
@@ -479,7 +492,8 @@ final class SharedPreferencesApplicationPreferences implements ApplicationPrefer
             editor.putFloat(key, d.floatValue());
           }
         } else {
-          Log.w(TAG, String.format("Unsupported type %s, ignoring key: %s, value: %s", value.getClass().getCanonicalName(), key, value));
+          // the value is not logged on purpose, the card definitions can contain tokens
+          Log.w(TAG, String.format("Unsupported type %s, ignoring key: %s", value.getClass().getCanonicalName(), key));
         }
       }
       return editor.commit();

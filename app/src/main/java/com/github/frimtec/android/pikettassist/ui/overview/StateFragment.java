@@ -14,6 +14,8 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.util.Pair;
 import android.view.ContextMenu;
@@ -27,9 +29,11 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.github.frimtec.android.pikettassist.PAssistApplication;
 import com.github.frimtec.android.pikettassist.R;
 import com.github.frimtec.android.pikettassist.domain.Contact;
 import com.github.frimtec.android.pikettassist.domain.ContactPerson;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCard;
 import com.github.frimtec.android.pikettassist.domain.OnOffState;
 import com.github.frimtec.android.pikettassist.domain.Shift;
 import com.github.frimtec.android.pikettassist.domain.ShiftState;
@@ -40,6 +44,7 @@ import com.github.frimtec.android.pikettassist.service.ContactPersonService;
 import com.github.frimtec.android.pikettassist.service.OperationsCenterContactService;
 import com.github.frimtec.android.pikettassist.service.ShiftService;
 import com.github.frimtec.android.pikettassist.service.SmsListener;
+import com.github.frimtec.android.pikettassist.service.customstate.CustomStateCardService;
 import com.github.frimtec.android.pikettassist.service.dao.AlertDao;
 import com.github.frimtec.android.pikettassist.service.dao.ContactRepository;
 import com.github.frimtec.android.pikettassist.service.dao.TestAlarmDao;
@@ -53,6 +58,8 @@ import com.github.frimtec.android.pikettassist.state.ApplicationState;
 import com.github.frimtec.android.pikettassist.ui.FragmentPosition;
 import com.github.frimtec.android.pikettassist.ui.common.AbstractExpandableListAdapter;
 import com.github.frimtec.android.pikettassist.ui.common.AbstractListFragment;
+import com.github.frimtec.android.pikettassist.ui.settings.CustomStateCardEditActivity;
+import com.github.frimtec.android.pikettassist.ui.settings.SettingsActivity;
 import com.github.frimtec.android.securesmsproxyapi.SecureSmsProxyFacade;
 import com.github.frimtec.android.securesmsproxyapi.SecureSmsProxyFacade.Installation;
 import com.github.frimtec.android.securesmsproxyapi.Sms;
@@ -94,6 +101,10 @@ public class StateFragment extends AbstractListFragment<State, State> {
 
   private static final String DATE_TIME_FORMAT = "dd.MM.yy\nHH:mm:ss";
   private static final String TAG = "StateFragment";
+  /**
+   * Interval at which the shown custom state cards are checked for a due fetch while the tab is visible.
+   */
+  private static final long CUSTOM_CARD_TICK_MILLIS = 5_000;
 
   private final Random random = new Random(System.currentTimeMillis());
 
@@ -108,19 +119,33 @@ public class StateFragment extends AbstractListFragment<State, State> {
   private OperationsCenterContactService operationsCenterContactService;
   private ContactPersonService contactPersonService;
 
+  private final CustomStateCardService customStateCardService;
+  private final Handler customCardTicker = new Handler(Looper.getMainLooper());
+  private final Runnable customCardTick = this::onCustomCardTick;
+  /**
+   * Custom state cards of the current list, set by each refresh.
+   */
+  private List<CustomStateCard> shownCustomCards = Collections.emptyList();
+  /**
+   * Whether the button that leads to the custom state card settings is shown, set by each refresh.
+   * It is hidden while on-call and while the regular states are not shown.
+   */
+  private boolean addCardButtonVisible;
+
   ActivityResultLauncher<Intent> phoneNumberSelectionLauncher;
 
   Pair<ActivityResultLauncher<Intent>, AtomicReference<String>> phoneNumberSelectionLauncher2;
 
   public StateFragment() {
-    this(new AlertDao(), new TestAlarmDao());
+    this(new AlertDao(), new TestAlarmDao(), PAssistApplication.getCustomStateCardService());
   }
 
   @SuppressLint("ValidFragment")
-  StateFragment(AlertDao alertDao, TestAlarmDao testAlarmDao) {
+  StateFragment(AlertDao alertDao, TestAlarmDao testAlarmDao, CustomStateCardService customStateCardService) {
     super(FragmentPosition.STATE);
     this.alertDao = alertDao;
     this.testAlarmDao = testAlarmDao;
+    this.customStateCardService = customStateCardService;
   }
 
   public void initializeBillingAccess(BillingAccess billingAccess) {
@@ -176,6 +201,61 @@ public class StateFragment extends AbstractListFragment<State, State> {
     Context context = requireContext();
     this.signalStrengthService = new SignalStrengthService(context);
     super.onResume();
+    // the refresh in super.onResume() has set the shown cards
+    fetchDueCustomCards();
+    if (ApplicationPreferences.instance().getCustomStateCards(context).stream().anyMatch(CustomStateCard::enabled)) {
+      this.customCardTicker.postDelayed(this.customCardTick, CUSTOM_CARD_TICK_MILLIS);
+    }
+  }
+
+  @Override
+  public void onPause() {
+    // no fetch while the tab is not visible
+    this.customCardTicker.removeCallbacks(this.customCardTick);
+    super.onPause();
+  }
+
+  @Override
+  protected void onPullToRefresh() {
+    this.shownCustomCards.forEach(this::refreshCustomCard);
+  }
+
+  private void onCustomCardTick() {
+    fetchDueCustomCards();
+    this.customCardTicker.postDelayed(this.customCardTick, CUSTOM_CARD_TICK_MILLIS);
+  }
+
+  /**
+   * Must not be called from the list refresh: a completed fetch refreshes the list.
+   */
+  private void fetchDueCustomCards() {
+    if (!this.shownCustomCards.isEmpty()) {
+      this.customStateCardService.refreshDue(this.shownCustomCards, this::refreshIfResumed);
+    }
+  }
+
+  private void refreshCustomCard(CustomStateCard card) {
+    this.customStateCardService.refresh(card, this::refreshIfResumed);
+  }
+
+  private void editCustomCard(CustomStateCard card) {
+    startActivity(CustomStateCardEditActivity.editIntent(requireContext(), card.id()));
+  }
+
+  private void refreshIfResumed() {
+    if (isAdded() && isResumed()) {
+      refresh();
+    }
+  }
+
+  @Override
+  protected Optional<View.OnClickListener> addAction() {
+    return Optional.of(view -> startActivity(SettingsActivity.customStateCardsIntent(requireContext())));
+  }
+
+  @Override
+  protected boolean isAddButtonVisible() {
+    return this.addCardButtonVisible;
   }
 
   @Override
@@ -225,6 +305,8 @@ public class StateFragment extends AbstractListFragment<State, State> {
 
   protected AbstractExpandableListAdapter<State, State> createAdapter() {
     List<State> states = new LinkedList<>();
+    this.shownCustomCards = Collections.emptyList();
+    this.addCardButtonVisible = false;
     Optional<Feature> missingPermission = Arrays.stream(Feature.values())
         .filter(Feature::isPermissionType)
         .filter(set -> !set.isApproveRequired(getContext()))
@@ -289,6 +371,7 @@ public class StateFragment extends AbstractListFragment<State, State> {
     NotificationService notificationService = new NotificationService(getContext());
     boolean pikettStateManuallyOn = ApplicationState.instance().getPikettStateManuallyOn();
     ShiftState shiftState = shiftService.getShiftState();
+    this.addCardButtonVisible = !shiftState.isOn();
     Instant now = Shift.now();
     Duration prePostRunTime = ApplicationPreferences.instance().getPrePostRunTime(getContext());
     Optional<Shift> currentOrNextShift = shiftService.findCurrentOrNextShift(now);
@@ -322,6 +405,14 @@ public class StateFragment extends AbstractListFragment<State, State> {
       states.add(new DoNotDisturbState(stateContext));
     }
     states.add(new OperationsCenterState(stateContext, phoneNumberSelectionLauncher));
+    this.shownCustomCards = CustomState.shownCards(ApplicationPreferences.instance().getCustomStateCards(getContext()), shiftState.isOn());
+    this.shownCustomCards.forEach(card -> states.add(new CustomState(
+        stateContext,
+        card,
+        this.customStateCardService.getResult(card.id()),
+        () -> refreshCustomCard(card),
+        () -> editCustomCard(card)
+    )));
     Optional<List<String>> partners = currentOrNextShift.map(Shift::getPartners);
     if (shiftState.isOn() && partners.isPresent()) {
       List<String> pairAliases = partners.get();

@@ -17,10 +17,13 @@ import android.os.Build;
 import android.os.Process;
 import android.util.Log;
 
+import androidx.core.content.ContextCompat;
 import androidx.preference.PreferenceManager;
 
 import com.github.frimtec.android.pikettassist.domain.AlertConfirmMethod;
 import com.github.frimtec.android.pikettassist.service.KeyValueStore;
+import com.github.frimtec.android.pikettassist.service.customstate.CardCatalogService;
+import com.github.frimtec.android.pikettassist.service.customstate.CustomStateCardService;
 import com.github.frimtec.android.pikettassist.service.dao.KeyValueDao;
 import com.github.frimtec.android.pikettassist.state.DbFactory;
 import com.github.frimtec.android.pikettassist.state.DbHelper;
@@ -29,12 +32,16 @@ import com.github.frimtec.android.pikettassist.ui.support.SendLogActivity;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import okhttp3.OkHttpClient;
+
 public class PAssistApplication extends Application {
 
   private static final String TAG = "PAssistApplication";
 
   private static DbHelper openHelper;
   private static KeyValueStore keyValueStore;
+  private static CustomStateCardService customStateCardService;
+  private static CardCatalogService cardCatalogService;
 
   public static SQLiteDatabase getWritableDatabase() {
     return openHelper.getWritableDatabase();
@@ -48,6 +55,14 @@ public class PAssistApplication extends Application {
     return keyValueStore;
   }
 
+  public static CustomStateCardService getCustomStateCardService() {
+    return customStateCardService;
+  }
+
+  public static CardCatalogService getCardCatalogService() {
+    return cardCatalogService;
+  }
+
   private static final String PREF_KEY_LOW_SIGNAL_FILTER_OLD = "low_signal_filter";
 
   @Override
@@ -57,6 +72,9 @@ public class PAssistApplication extends Application {
     openHelper = new DbHelper(this);
     getWritableDatabase().execSQL("PRAGMA foreign_keys=ON;");
     keyValueStore = new KeyValueStore(new KeyValueDao(DbFactory.instance()));
+    OkHttpClient httpClient = new OkHttpClient();
+    customStateCardService = CustomStateCardService.create(httpClient, ContextCompat.getMainExecutor(this));
+    cardCatalogService = CardCatalogService.create(httpClient, BuildConfig.CARD_CATALOG_URL, ContextCompat.getMainExecutor(this));
 
     doMigrations();
   }

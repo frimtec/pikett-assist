@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/custom_state_card_test"
+        android:title="@string/custom_state_card_test"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/custom_state_card_save"
+        android:title="@string/custom_state_card_save"
+        app:showAsAction="always" />
+</menu>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/custom_state_card_edit"
+        android:title="@string/custom_state_menu_edit" />
+    <item
+        android:id="@+id/custom_state_card_duplicate"
+        android:title="@string/custom_state_cards_menu_duplicate" />
+    <item
+        android:id="@+id/custom_state_card_move_up"
+        android:title="@string/custom_state_cards_menu_move_up" />
+    <item
+        android:id="@+id/custom_state_card_move_down"
+        android:title="@string/custom_state_cards_menu_move_down" />
+    <item
+        android:id="@+id/custom_state_card_delete"
+        android:title="@string/custom_state_cards_menu_delete" />
+</menu>

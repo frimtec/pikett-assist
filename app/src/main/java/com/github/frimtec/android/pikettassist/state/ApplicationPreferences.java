@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.github.frimtec.android.pikettassist.domain.AlertConfirmMethod;
 import com.github.frimtec.android.pikettassist.domain.ContactReference;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCard;
 import com.github.frimtec.android.pikettassist.domain.TestAlarmContext;
 
 import java.io.InputStream;
@@ -11,6 +12,7 @@ import java.io.OutputStream;
 import java.time.Duration;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Set;
 
 public interface ApplicationPreferences {
@@ -23,6 +25,7 @@ public interface ApplicationPreferences {
   String PREF_KEY_BATTERY_SAFER_AT_NIGHT = "battery_safer_at_night";
   String PREF_KEY_BATTERY_WARN_LEVEL = "battery_warn_level";
   String PREF_KEY_AUTO_CONFIRM_TIME_MINUTES = "auto_confirm_time_minutes";
+  String PREF_KEY_CUSTOM_STATE_CARDS = "custom_state_cards";
 
   @SuppressWarnings("PointlessArithmeticExpression")
   NonLinearNumericSeries LOW_SIGNAL_FILTER_PREFERENCE = new NonLinearNumericSeries(new int[]{
@@ -138,6 +141,13 @@ public interface ApplicationPreferences {
   void setTestAlarmStatesExpanded(Context context, boolean values);
 
   Duration getAutoConfirmTime(Context context);
+
+  /**
+   * @return the custom state card definitions in display order, empty if there are none
+   */
+  List<CustomStateCard> getCustomStateCards(Context context);
+
+  void setCustomStateCards(Context context, List<CustomStateCard> cards);
 
   boolean exportSettings(Context context, OutputStream outputStream);
   boolean importSettings(Context context, InputStream inputStream);

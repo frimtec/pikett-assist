@@ -40,6 +40,7 @@ import androidx.preference.SeekBarPreference;
 import com.github.frimtec.android.pikettassist.R;
 import com.github.frimtec.android.pikettassist.domain.AlertConfirmMethod;
 import com.github.frimtec.android.pikettassist.domain.Contact;
+import com.github.frimtec.android.pikettassist.domain.CustomStateCards;
 import com.github.frimtec.android.pikettassist.service.OperationsCenterContactService;
 import com.github.frimtec.android.pikettassist.service.dao.CalendarDao;
 import com.github.frimtec.android.pikettassist.service.dao.ContactRepository;
@@ -60,13 +61,23 @@ import java.util.Locale;
 
 public class SettingsActivity extends BaseActivity {
 
+  private static final String EXTRA_CUSTOM_STATE_CARDS = "customStateCards";
+
+  /**
+   * Opens the settings directly on the list of the custom state cards. Back leaves the settings.
+   */
+  public static Intent customStateCardsIntent(Context context) {
+    return new Intent(context, SettingsActivity.class).putExtra(EXTRA_CUSTOM_STATE_CARDS, true);
+  }
+
   @Override
   protected void doOnCreate(Bundle savedInstanceState) {
     setContentView(R.layout.settings_activity);
     if (savedInstanceState == null) {
+      boolean customStateCards = getIntent().getBooleanExtra(EXTRA_CUSTOM_STATE_CARDS, false);
       getSupportFragmentManager()
           .beginTransaction()
-          .replace(R.id.settings, new SettingsFragment())
+          .replace(R.id.settings, customStateCards ? new CustomStateCardsFragment() : new SettingsFragment())
           .commit();
     }
     ActionBar actionBar = getSupportActionBar();
@@ -80,6 +91,7 @@ public class SettingsActivity extends BaseActivity {
     private static final String TAG = "SettingsFragment";
 
     private static final int MAX_SUPPORTED_SIMS = 10;
+    private static final String EXPORT_FILE_NAME = "passist-settings.json";
 
     private ActivityResultLauncher<String> exportLauncher;
     private ActivityResultLauncher<String[]> importLauncher;
@@ -104,7 +116,7 @@ public class SettingsActivity extends BaseActivity {
         public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
           int id = menuItem.getItemId();
           if (id == R.id.export_settings) {
-            exportLauncher.launch("passist-settings.json");
+            exportSettings();
             return true;
           } else //noinspection ConstantValue
             if (id == R.id.import_settings) {
@@ -115,6 +127,24 @@ public class SettingsActivity extends BaseActivity {
           }
         }
       }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
+    }
+
+    /**
+     * The export contains the header values of the custom state cards (tokens) in plain text,
+     * so it starts only after a confirmation if there are any.
+     */
+    private void exportSettings() {
+      Context context = requireContext();
+      if (!CustomStateCards.containsHeaders(ApplicationPreferences.instance().getCustomStateCards(context))) {
+        exportLauncher.launch(EXPORT_FILE_NAME);
+        return;
+      }
+      new AlertDialog.Builder(context)
+          .setTitle(R.string.general_are_you_sure)
+          .setMessage(R.string.pref_export_settings_headers_warning)
+          .setPositiveButton(R.string.general_yes, (dialog, which) -> exportLauncher.launch(EXPORT_FILE_NAME))
+          .setNegativeButton(R.string.general_no, null)
+          .show();
     }
 
     private void onExportResult(Uri uri) {
@@ -263,6 +293,17 @@ public class SettingsActivity extends BaseActivity {
         testAlarmGroup.setSummaryProvider(
             (SummaryProvider<Preference>) preference ->
                 enabledOrDisabled(ApplicationPreferences.instance().getTestAlarmEnabled(preference.getContext()))
+        );
+      }
+
+      Preference customStateCardsGroup = findPreference("custom_state_cards_group");
+      if (customStateCardsGroup != null) {
+        customStateCardsGroup.setSummaryProvider(
+            (SummaryProvider<Preference>) preference -> getString(
+                R.string.custom_state_cards_summary,
+                ApplicationPreferences.instance().getCustomStateCards(preference.getContext()).size(),
+                CustomStateCards.MAX_CARDS
+            )
         );
       }
 

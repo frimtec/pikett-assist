@@ -47,6 +47,7 @@ android {
         versionName vname
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "PURCHASE_VALIDATION_KEY", purchaseValidationKeyProperties['purchase.validation.key'])
+        buildConfigField("String", "CARD_CATALOG_URL", "\"https://raw.githubusercontent.com/frimtec/pikett-assist-cards/main/\"")
     }
     buildFeatures {
         buildConfig = true
@@ -95,6 +96,7 @@ dependencies {
     implementation(libs.secure.sms.proxy.api)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
     testImplementation(libs.junit.jupiter.api)
     testImplementation(libs.junit.jupiter.params)
     testRuntimeOnly(libs.junit.jupiter.engine)

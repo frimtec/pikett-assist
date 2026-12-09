@@ -107,6 +107,21 @@ that are under supervision.
 ![Alarm for missing test alarm](images/PAssist_missing_test_alarm_alert.png)
 ![Details to test alarm](images/PAssist_test_alarm_details.png)
 
+### Custom state cards
+
+PAssist can show the state of your own systems on the overview tab. A custom state card reads a JSON
+document from a REST resource (HTTPS `GET`) and shows a value, an optional second line and a traffic light.
+Tapping a card opens a configured link, for example the incident in your monitoring system.
+
+The cards are refreshed only while the overview tab is visible. They never raise an alarm or a notification and
+have no influence on the SMS alarming.
+
+Prepared cards for common services, such as public status pages, can be taken from the
+[card catalog](#card-catalog) instead of setting them up from scratch.
+
+The `+` button on the overview tab leads directly to the custom state card settings. It is hidden while the
+on-call state is on.
+
 ## Installation
 
 ### App stores
@@ -366,6 +381,142 @@ Defines the weekdays on which the test alarms are checked.
 Defines the ringtone that is used to alert for missing test alarms.
 
 ![Test alarm settings](images/PAssist_settings_test_alarm.png)
+
+### Custom state card settings
+
+The list shows all cards in the order they appear on the overview tab. Up to 10 cards can be defined.
+A card can be enabled or disabled with its switch. The menu of a card offers edit, duplicate, move up, move down and
+delete.
+
+In the editor, "Test" sends the request with the values currently entered and shows the HTTP status, the response and
+the resulting value, second line, traffic light and link.
+
+#### Card catalog
+
+"From catalog" in the card list opens a catalog of prepared cards, maintained in the repository
+[pikett-assist-cards](https://github.com/frimtec/pikett-assist-cards). Search by name, company, category or tag, and
+filter by country and category. Tapping a card shows its description, the server the card contacts, the setup notes,
+whether credentials are needed, the author and the date of the last update.
+
+"Use template" opens the editor with the card filled in, as a new card. Nothing is saved until you save it. The setup
+notes are shown at the top of the editor: adapt what they mention, for example the URL or a header value with your
+token, then use "Test" and save the card. Templates never contain credentials; header values are always empty after
+the import.
+
+Cards that need a newer version of PAssist are not listed.
+
+To share a card of your own, follow the contribution guide of the
+[catalog repository](https://github.com/frimtec/pikett-assist-cards#contributing). Every card is reviewed before it
+is published.
+
+Privacy: the catalog is downloaded from GitHub only when you open it, and a template only
+when you tap it. No card definition, credential or other data of yours is sent. The integrity of every template is
+checked against the hash of the catalog index.
+
+#### Card
+
+| Setting | Description |
+|---|---|
+| Title | Title of the card (max. 40 characters). |
+| Icon | Icon of the card. |
+| Only while on-call | The card is shown only while PAssist is activated by an on-call event. |
+
+#### REST resource
+
+| Setting | Description |
+|---|---|
+| URL | Absolute `https` URL of the REST resource. Plain `http` is not supported. |
+| Request headers | Up to 10 additional request headers, for example `Authorization`. |
+| Timeout | Connect and read timeout in seconds (1 - 30, default 10). |
+| Refresh interval | Minimal age in seconds before the card is requested again (30 - 3600, default 60). |
+
+The response must have an HTTP status 2xx and a JSON body of at most 256 KB.
+Redirects are followed to `https` targets only. The request headers are not sent to another host.
+
+_WARNING_: Header values (for example access tokens) are stored unencrypted in the app settings and are contained in
+plain text in the settings export. PAssist asks for a confirmation before such an export. Take care with whom you
+share the exported file.
+
+#### Mapping
+
+| Setting | Description |
+|---|---|
+| Title path | Field path of a value shown as title instead of the configured title (optional). |
+| Title format | Text template for the title, `{value}` is replaced (e.g. `Service {value}`). |
+| Value path | Field path of the value shown on the card. Without a path only the traffic light is shown. |
+| Value format | Text template for the value, `{value}` is replaced (e.g. `{value} open incidents`). |
+| Second line path | Field path of a value shown on a second line (optional). |
+| Second line format | Text template for the second line, `{value}` is replaced. |
+| Rules | Up to 10 rules, evaluated in order. The first matching rule defines the traffic light. Each rule has its own field path for the value it is evaluated on. Without a path the rule uses the value path. |
+| Traffic light if no rule matches | Off, green, yellow or red. |
+| Traffic light on error | Off, yellow or red. Used if the request or the mapping fails. |
+
+A field path selects a value in the JSON response:
+
+| Path element | Selects |
+|---|---|
+| `name` | A member of an object. Elements are separated by `.` |
+| `[n]` | An array element by its zero-based index, `[-1]` is the last element. |
+| `[*]` | All elements of an array: the rest of the path is applied to each element and the values are joined to a comma separated list (e.g. `INC-1, INC-2`). Elements without a value are skipped. |
+| `['name with . or space']` | A member with special characters in its name. |
+| `length` | As the last element on an array: the number of elements. |
+
+Examples: `status`, `incidents.open`, `incidents.items[0].url`, `incidents.items[*].id`, `incidents.items.length`, `['a.b'].c`.
+
+The format templates know two placeholders:
+
+| Placeholder | Replaced by |
+|---|---|
+| `{value}` | The selected value as is. |
+| `{value:sentence}` | The selected value as readable text: underscores become spaces, the text is written in lower case with a capital first letter (e.g. `CLEARING_NORMAL` is shown as `Clearing normal`). |
+
+Rules are always evaluated on the selected value as is, independent of the format.
+
+The path must select a string, a number or a boolean. Value and second line are cut to 60 characters, the title to 40.
+If the title path selects no usable value, or the card cannot be updated, the configured title is shown.
+
+Rule operators:
+
+| Operator | Matches if |
+|---|---|
+| equals / not equals | The value equals / does not equal the operand (case insensitive). |
+| matches regex | The whole value matches the [regular expression][regular-expression] given as operand. Values longer than 256 characters never match. |
+| <, ≤, >, ≥ | Value and operand are numbers and the comparison holds. |
+| exists / does not exist | The path selects a value / no value. The operand is ignored. |
+
+If a card cannot be updated it shows the reason (`Not reachable`, `Timeout`, `HTTP <status>`, `Invalid response`
+or `No value`) and the traffic light configured for errors.
+
+#### Link
+
+| Setting | Description |
+|---|---|
+| Link path | Field path of a URL in the response that is opened when the card is tapped. |
+| Link URL | Static URL, used if the link path is empty or selects no value. |
+
+Only `http` and `https` links are opened. A card without a link is refreshed when tapped.
+
+#### Example
+
+Response of `https://monitoring.example.org/api/v1/summary`:
+
+```json
+{
+  "status": "DEGRADED",
+  "incidents": { "open": 3, "items": [ { "id": "INC-1", "url": "https://monitoring.example.org/inc/1" } ] }
+}
+```
+
+| Setting | Value |
+|---|---|
+| Value path | `incidents.open` |
+| Value format | `{value} open incidents` |
+| Second line path | `incidents.items[0].id` |
+| Second line format | `first: {value}` |
+| Rules | `status` equals `UP`: green<br>`status` equals `DEGRADED`: yellow<br>`status` matches regex `DOWN\|OUTAGE`: red |
+| Link path | `incidents.items[0].url` |
+
+The card shows `3 open incidents` and `first: INC-1` with a yellow traffic light. A tap opens the incident `INC-1`.
 
 ### Day/night profile settings
 

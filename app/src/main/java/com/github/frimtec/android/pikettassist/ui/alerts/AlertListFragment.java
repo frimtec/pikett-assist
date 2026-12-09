@@ -289,7 +289,7 @@ public class AlertListFragment extends AbstractListFragment<Integer, Alert> {
   }
 
   private static void writeTextToUri(ContentResolver contentResolver, Uri uri, String fileContent) throws IOException {
-    try (OutputStream outputStream = contentResolver.openOutputStream(uri)) {
+    try (OutputStream outputStream = contentResolver.openOutputStream(uri, "wt")) {
       if (outputStream == null) {
         throw new IOException("Null output stream for URI: " + uri);
       }

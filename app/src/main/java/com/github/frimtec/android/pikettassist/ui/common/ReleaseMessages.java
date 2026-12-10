@@ -31,6 +31,13 @@ public enum ReleaseMessages {
       R.string.release_message_01_text,
       context -> isPlayStoreFlavor() && !Feature.PERMISSION_CONTACTS_READ.isPermissionDeclared(context),
       context -> ReleaseMessages.isNewSetup(context) && !Feature.PERMISSION_CONTACTS_READ.isPermissionDeclared(context)
+  ),
+  ANNOUNCEMENT_CUSTOM_STATE_CARDS(
+      3,
+      R.string.release_message_03_title,
+      R.string.release_message_03_text,
+      context -> true,
+      context -> false
   );
 
   private static boolean isNewSetup(Context context) {

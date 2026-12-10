@@ -461,4 +461,6 @@ If you prefer automatic contact syncing (requires contact read permissions), you
   <string name="card_catalog_card_limit">The maximum number of cards is reached.</string>
   <string name="custom_state_card_setup_notes_title">Setup notes from the catalog</string>
   <string name="custom_state_card_setup_notes_dismiss">Hide setup notes</string>
+  <string name="release_message_03_title">New feature: Custom state cards 🎉</string>
+  <string name="release_message_03_text"><![CDATA[Try out the new <a href="https://github.com/frimtec/pikett-assist/tree/master#custom-state-card-settings">custom state cards</a>! Create cards directly in the app or import them from the catalog. To share your own cards with others, consider contributing them to the <a href="https://github.com/frimtec/pikett-assist-cards#contributing">official catalog</a>.]]></string>
 </resources>

@@ -384,6 +384,11 @@ Defines the ringtone that is used to alert for missing test alarms.
 
 ### Custom state card settings
 
+![Custom state cards](images/PAssist_custom_state_cards.png)
+![Custom state cards](images/PAssist_custom_state_cards_add.png)
+![Custom state cards](images/PAssist_custom_state_cards_editor.png)
+![Custom state cards](images/PAssist_custom_state_cards_catalog.png)
+
 The list shows all cards in the order they appear on the overview tab. Up to 5 cards can be defined.
 A card can be enabled or disabled with its switch. The menu of a card offers edit, duplicate, move up, move down and
 delete.

@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 public final class CustomStateCards {
 
   public static final int VERSION = 1;
-  public static final int MAX_CARDS = 10;
+  public static final int MAX_CARDS = 5;
 
   private static final String TAG = "CustomStateCards";
 

@@ -384,7 +384,7 @@ Defines the ringtone that is used to alert for missing test alarms.
 
 ### Custom state card settings
 
-The list shows all cards in the order they appear on the overview tab. Up to 10 cards can be defined.
+The list shows all cards in the order they appear on the overview tab. Up to 5 cards can be defined.
 A card can be enabled or disabled with its switch. The menu of a card offers edit, duplicate, move up, move down and
 delete.
 

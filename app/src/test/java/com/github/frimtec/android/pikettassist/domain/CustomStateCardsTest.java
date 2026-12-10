@@ -223,7 +223,7 @@ class CustomStateCardsTest {
 
     List<CustomStateCard> parsed = CustomStateCards.parse(document(cards));
 
-    assertThat(parsed).hasSize(10);
+    assertThat(parsed).hasSize(CustomStateCards.MAX_CARDS);
     assertThat(parsed.get(0).headers()).hasSize(10);
     assertThat(parsed.get(0).rules()).hasSize(10);
   }

@@ -276,7 +276,8 @@ class CustomStateCardFormTest {
     List<CustomStateCard> cards = cards(CustomStateCards.MAX_CARDS);
 
     assertThat(CustomStateCardForm.save(cards, card("id-new", "New"))).isEqualTo(cards);
-    assertThat(CustomStateCardForm.save(cards, card("id-9", "Changed")).get(9).title()).isEqualTo("Changed");
+    int lastIndex = CustomStateCards.MAX_CARDS - 1;
+    assertThat(CustomStateCardForm.save(cards, card("id-" + lastIndex, "Changed")).get(lastIndex).title()).isEqualTo("Changed");
   }
 
   @Test

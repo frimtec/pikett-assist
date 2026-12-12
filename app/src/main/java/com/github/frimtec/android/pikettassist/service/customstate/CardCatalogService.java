@@ -15,7 +15,9 @@ import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -90,14 +92,20 @@ public class CardCatalogService {
    */
   private static final Pattern TEMPLATE_PATH = Pattern.compile("(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.json");
 
+  public static final Duration INDEX_CACHE_DURATION = Duration.ofMinutes(5);
+
+  private record CachedIndex(CardCatalog catalog, Instant fetchedAt) {
+  }
+
   private final OkHttpClient client;
   private final Predicate<HttpUrl> urlPolicy;
   private final HttpUrl baseUrl;
   private final Executor worker;
   private final Executor callbackExecutor;
   private final Supplier<String> idGenerator;
+  private final Clock clock;
 
-  private final AtomicReference<CardCatalog> index = new AtomicReference<>();
+  private final AtomicReference<CachedIndex> index = new AtomicReference<>();
 
   /**
    * @param client           HTTP client, shared with the card fetch
@@ -117,6 +125,29 @@ public class CardCatalogService {
       Executor callbackExecutor,
       Supplier<String> idGenerator
   ) {
+    this(client, urlPolicy, baseUrl, timeout, worker, callbackExecutor, idGenerator, Clock.systemUTC());
+  }
+
+  /**
+   * @param client           HTTP client, shared with the card fetch
+   * @param urlPolicy        accepts the URLs that may be requested, applied to every request and redirect target
+   * @param baseUrl          base URL of the catalog, the index and all templates are below it. Null if not configured.
+   * @param timeout          timeout of one request
+   * @param worker           runs the requests
+   * @param callbackExecutor runs the callbacks
+   * @param idGenerator      creates the id of an imported card
+   * @param clock            source of time for the index cache duration
+   */
+  public CardCatalogService(
+      OkHttpClient client,
+      Predicate<HttpUrl> urlPolicy,
+      HttpUrl baseUrl,
+      Duration timeout,
+      Executor worker,
+      Executor callbackExecutor,
+      Supplier<String> idGenerator,
+      Clock clock
+  ) {
     this.client = client.newBuilder()
         .connectTimeout(timeout)
         .readTimeout(timeout)
@@ -130,6 +161,7 @@ public class CardCatalogService {
     this.worker = worker;
     this.callbackExecutor = callbackExecutor;
     this.idGenerator = idGenerator;
+    this.clock = clock;
   }
 
   /**
@@ -202,9 +234,13 @@ public class CardCatalogService {
   }
 
   private Result<CardCatalog> index() {
-    CardCatalog cached = index.get();
+    Instant now = clock.instant();
+    CachedIndex cached = index.get();
     if (cached != null) {
-      return Result.success(cached);
+      Duration age = Duration.between(cached.fetchedAt(), now);
+      if (!age.isNegative() && age.compareTo(INDEX_CACHE_DURATION) <= 0) {
+        return Result.success(cached.catalog());
+      }
     }
     HttpUrl url = baseUrl != null ? baseUrl.resolve(INDEX_PATH) : null;
     Result<byte[]> body = get(url);
@@ -220,7 +256,7 @@ public class CardCatalogService {
       Log.i(TAG, "Catalog index version not supported");
       return Result.failed(Failure.APP_UPDATE_REQUIRED);
     }
-    index.set(catalog.get());
+    index.set(new CachedIndex(catalog.get(), now));
     return Result.success(catalog.get());
   }
 

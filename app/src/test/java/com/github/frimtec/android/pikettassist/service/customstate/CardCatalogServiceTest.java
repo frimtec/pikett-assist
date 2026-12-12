@@ -29,7 +29,11 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -85,15 +89,45 @@ class CardCatalogServiceTest {
   }
 
   @Test
-  void loadIndexIsKeptInMemory() {
+  void loadIndexIsKeptInMemoryWithin5Minutes() {
     server.stubFor(get(urlEqualTo(BASE_PATH + "index.json")).willReturn(json(index(TEMPLATE_PATH, sha256(TEMPLATE)))));
-    CardCatalogService service = service();
+    MutableClock clock = new MutableClock(Instant.parse("2026-01-01T12:00:00Z"));
+    CardCatalogService service = service(clock);
 
     Result<CardCatalog> first = loadIndex(service);
+    clock.advance(Duration.ofMinutes(4).plusSeconds(59));
     Result<CardCatalog> second = loadIndex(service);
 
     assertThat(second.value()).isEqualTo(first.value());
     server.verify(1, getRequestedFor(urlEqualTo(BASE_PATH + "index.json")));
+  }
+
+  @Test
+  void loadIndexIsReloadedAfter5Minutes() {
+    server.stubFor(get(urlEqualTo(BASE_PATH + "index.json")).willReturn(json(index(TEMPLATE_PATH, sha256(TEMPLATE)))));
+    MutableClock clock = new MutableClock(Instant.parse("2026-01-01T12:00:00Z"));
+    CardCatalogService service = service(clock);
+
+    Result<CardCatalog> first = loadIndex(service);
+    clock.advance(Duration.ofMinutes(5).plusSeconds(1));
+    Result<CardCatalog> second = loadIndex(service);
+
+    assertThat(second.value()).isEqualTo(first.value());
+    server.verify(2, getRequestedFor(urlEqualTo(BASE_PATH + "index.json")));
+  }
+
+  @Test
+  void loadIndexIsReloadedWhenClockSetBack() {
+    server.stubFor(get(urlEqualTo(BASE_PATH + "index.json")).willReturn(json(index(TEMPLATE_PATH, sha256(TEMPLATE)))));
+    MutableClock clock = new MutableClock(Instant.parse("2026-01-01T12:00:00Z"));
+    CardCatalogService service = service(clock);
+
+    Result<CardCatalog> first = loadIndex(service);
+    clock.advance(Duration.ofMinutes(-1));
+    Result<CardCatalog> second = loadIndex(service);
+
+    assertThat(second.value()).isEqualTo(first.value());
+    server.verify(2, getRequestedFor(urlEqualTo(BASE_PATH + "index.json")));
   }
 
   @Test
@@ -319,8 +353,49 @@ class CardCatalogServiceTest {
     return service(HttpUrl.get(server.baseUrl() + BASE_PATH), ANY_URL, Duration.ofSeconds(5));
   }
 
+  private CardCatalogService service(Clock clock) {
+    return service(HttpUrl.get(server.baseUrl() + BASE_PATH), ANY_URL, Duration.ofSeconds(5), clock);
+  }
+
   private static CardCatalogService service(HttpUrl baseUrl, Predicate<HttpUrl> urlPolicy, Duration timeout) {
-    return new CardCatalogService(new OkHttpClient(), urlPolicy, baseUrl, timeout, DIRECT, DIRECT, () -> "new-id");
+    return service(baseUrl, urlPolicy, timeout, Clock.systemUTC());
+  }
+
+  private static CardCatalogService service(HttpUrl baseUrl, Predicate<HttpUrl> urlPolicy, Duration timeout, Clock clock) {
+    return new CardCatalogService(new OkHttpClient(), urlPolicy, baseUrl, timeout, DIRECT, DIRECT, () -> "new-id", clock);
+  }
+
+  private static final class MutableClock extends Clock {
+    private Instant now;
+    private final ZoneId zone;
+
+    private MutableClock(Instant now) {
+      this(now, ZoneOffset.UTC);
+    }
+
+    private MutableClock(Instant now, ZoneId zone) {
+      this.now = now;
+      this.zone = zone;
+    }
+
+    private void advance(Duration duration) {
+      this.now = this.now.plus(duration);
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return zone;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return new MutableClock(now, zone);
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
   }
 
   private static Result<CardCatalog> loadIndex(CardCatalogService service) {

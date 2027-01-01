@@ -602,7 +602,7 @@ App language translations maintained with the great localization platform [Lokal
 * [bakito][github-bakito]: For implementing dual SIM support and excellent testing support.
 * [IzzySoft][github-izzysoft]: For offering PAssist on IzzyOnDroid F-Droid repository.
 
-[maintenance-shield]: https://img.shields.io/maintenance/yes/2026.svg
+[maintenance-shield]: https://img.shields.io/maintenance/yes/2027.svg
 
 [license-shield]: https://img.shields.io/github/license/frimtec/pikett-assist.svg
 
